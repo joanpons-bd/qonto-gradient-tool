@@ -1,0 +1,15 @@
+# Font files (proprietary — add locally)
+site/fonts/*.otf
+site/fonts/*.ttf
+site/fonts/*.woff
+site/fonts/*.woff2
+assets/*.otf
+assets/*.ttf
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/

@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "gradient-preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["serve", "/Users/joan.pons/Sandbox/qonto-gradient-tool", "-l", "3456", "--no-clipboard"],
+      "port": 3456
+    },
+    {
+      "name": "site-preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["serve", "/Users/joan.pons/Sandbox/qonto-gradient-tool/site", "-l", "3457", "--no-clipboard"],
+      "port": 3457
+    }
+  ]
+}

@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --primary-black: #050505;
+    --primary-white: #fff;
+    --border: #ddd;
+    --surface: #f5f5f5;
+    --surface-hover: #eaeaea;
+    --text: #050505;
+    --text-muted: #999;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: var(--font);
+    background: var(--primary-white);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  .plugin { display: flex; flex-direction: column; height: 100%; }
+
+  /* ── Canvas ── */
+  .canvas-wrap {
+    position: relative; flex: 1; min-height: 160px;
+    margin: 8px 8px 0 8px; border-radius: 16px; overflow: hidden;
+  }
+  #preview { display: block; width: 100%; height: 100%; }
+
+  /* ── Controls ── */
+  .controls {
+    flex-shrink: 0; padding: 8px; padding-bottom: 100px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+
+  .ctrl-box {
+    display: flex; align-items: center;
+    height: 44px; padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px; background: var(--primary-white);
+  }
+  .ctrl-box label {
+    font-size: 11px; color: var(--text); flex-shrink: 0; white-space: nowrap; min-width: 48px;
+  }
+  .ctrl-box input[type="range"] {
+    flex: 1; -webkit-appearance: none; appearance: none;
+    height: 3px; background: var(--surface-hover); border-radius: 2px;
+    outline: none; margin: 0 10px;
+  }
+  .ctrl-box input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 3px; height: 14px;
+    background: #bbb; border-radius: 2px; cursor: grab;
+  }
+  .ctrl-box .value {
+    font-size: 11px; color: var(--text); font-variant-numeric: tabular-nums;
+    text-align: right; min-width: 36px; flex-shrink: 0;
+  }
+
+  /* Inline icon button inside ctrl-box */
+  .ctrl-box .inline-btn {
+    width: 26px; height: 26px; border-radius: 6px;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text-muted); font-size: 13px; cursor: pointer;
+    transition: all 0.15s; flex-shrink: 0; margin-left: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font); padding: 0;
+  }
+  .ctrl-box .inline-btn:hover { background: var(--surface-hover); color: var(--text); }
+
+  /* Toggle pair */
+  .toggle-wrap {
+    display: flex; gap: 2px; margin-left: auto;
+    background: var(--surface); border-radius: 6px; padding: 2px;
+  }
+  .toggle-opt {
+    padding: 4px 14px; border-radius: 5px; border: none;
+    font-size: 11px; font-family: var(--font); cursor: pointer;
+    background: transparent; color: var(--text-muted);
+    transition: all 0.15s;
+  }
+  .toggle-opt:hover { color: var(--text); }
+  .toggle-opt.active {
+    background: var(--primary-white); color: var(--text);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  /* ── Palette dropdown ── */
+  .palette-wrap { position: relative; }
+  .palette-btn {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    height: 44px; padding: 0 14px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--primary-white); cursor: pointer;
+    transition: border-color 0.15s; font-family: var(--font);
+  }
+  .palette-btn:hover { border-color: var(--text-muted); }
+  .palette-thumb {
+    width: 28px; height: 28px; border-radius: 6px; flex-shrink: 0;
+  }
+  .palette-name { font-size: 11px; color: var(--text); flex: 1; text-align: left; }
+  .palette-chevron {
+    font-size: 9px; color: var(--text-muted); transition: transform 0.2s;
+  }
+  .palette-btn.open .palette-chevron { transform: rotate(180deg); }
+
+  .palette-dropdown {
+    position: absolute; z-index: 10; left: 0; right: 0; top: calc(100% + 4px);
+    background: var(--primary-white); border: 1px solid var(--border);
+    border-radius: 8px; overflow: hidden;
+    box-shadow: 0 8px 24px rgba(5,5,5,0.1);
+    display: none;
+  }
+  .palette-dropdown.open { display: block; }
+  .palette-option {
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 14px; cursor: pointer; transition: background 0.1s;
+  }
+  .palette-option:hover { background: var(--surface); }
+  .palette-option.active { background: var(--surface); }
+  .palette-option .palette-name { font-size: 11px; }
+
+  /* ── Actions ── */
+  .actions {
+    display: flex; gap: 8px; padding: 8px;
+    flex-shrink: 0; align-items: center;
+  }
+  .btn {
+    flex: 1; height: 44px; text-align: center; border-radius: 8px;
+    font-size: 12px; font-weight: 400; font-family: var(--font);
+    cursor: pointer; border: none; transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .btn-primary { background: var(--primary-black); color: var(--primary-white); }
+  .btn-primary:hover { opacity: 0.85; }
+
+  /* ── Download button with dropdown ── */
+  .download-wrap { position: relative; flex: 1; }
+  .download-btn {
+    width: 100%; height: 44px; border-radius: 8px;
+    font-size: 12px; font-weight: 400; font-family: var(--font);
+    cursor: pointer; border: 1px solid var(--border);
+    background: var(--primary-white); color: var(--text);
+    transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .download-btn:hover { border-color: var(--text-muted); background: var(--surface); }
+  .download-btn .dl-chevron {
+    font-size: 8px; color: var(--text-muted); transition: transform 0.2s;
+  }
+  .download-btn.open .dl-chevron { transform: rotate(180deg); }
+
+  .download-dropdown {
+    position: absolute; z-index: 10; left: 0; right: 0; bottom: calc(100% + 4px);
+    background: var(--primary-white); border: 1px solid var(--border);
+    border-radius: 8px; overflow: hidden;
+    box-shadow: 0 8px 24px rgba(5,5,5,0.1);
+    display: none;
+  }
+  .download-dropdown.open { display: block; }
+  .download-dropdown .dl-option {
+    padding: 8px 14px; cursor: pointer; font-size: 11px;
+    color: var(--text); transition: background 0.1s;
+  }
+  .download-dropdown .dl-option:hover { background: var(--surface); }
+  .download-dropdown .dl-section-label {
+    font-size: 10px; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.06em;
+    padding: 8px 14px 2px; border-top: 1px solid var(--border);
+  }
+
+  .controls::-webkit-scrollbar { width: 3px; }
+  .controls::-webkit-scrollbar-track { background: transparent; }
+  .controls::-webkit-scrollbar-thumb { background: #e0e0e0; border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="plugin">
+  <div class="canvas-wrap">
+    <canvas id="preview"></canvas>
+  </div>
+
+  <div class="controls">
+    <!-- Palette -->
+    <div class="palette-wrap" id="paletteWrap">
+      <button class="palette-btn" id="paletteBtn">
+        <div class="palette-thumb" id="paletteThumb"></div>
+        <span class="palette-name" id="paletteName"></span>
+        <span class="palette-chevron">&#x25BC;</span>
+      </button>
+      <div class="palette-dropdown" id="paletteDropdown"></div>
+    </div>
+
+    <!-- Seed with inline shuffle -->
+    <div class="ctrl-box">
+      <label>Seed</label>
+      <input type="range" id="seed" min="0" max="100" step="0.1" value="0">
+      <span class="value" id="seedVal">0.0</span>
+      <button class="inline-btn" id="btnShuffle" title="Random seed">&#x1F3B2;</button>
+    </div>
+
+    <!-- Grain toggle -->
+    <div class="ctrl-box">
+      <label>Grain</label>
+      <div class="toggle-wrap" id="grainToggle">
+        <button class="toggle-opt active" data-val="0">No</button>
+        <button class="toggle-opt" data-val="0.12">Yes</button>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" id="btnApply">Apply to frame</button>
+    <div class="download-wrap" id="downloadWrap">
+      <button class="download-btn" id="downloadBtn">
+        Download <span class="dl-chevron">&#x25B2;</span>
+      </button>
+      <div class="download-dropdown" id="downloadDropdown">
+        <div class="dl-option dl-png" data-w="512" data-h="512">512 &times; 512</div>
+        <div class="dl-option dl-png" data-w="1024" data-h="1024">1024 &times; 1024</div>
+        <div class="dl-option dl-png" data-w="2048" data-h="2048">2048 &times; 2048</div>
+        <div class="dl-option dl-png" data-w="1920" data-h="1080">1920 &times; 1080</div>
+        <div class="dl-option dl-png" data-w="3840" data-h="2160">3840 &times; 2160</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ━━━ VERTEX SHADER ━━━ -->
+<script id="vs" type="x-shader/x-vertex">
+  attribute vec2 a_position;
+  void main() { gl_Position = vec4(a_position, 0.0, 1.0); }
+</script>
+
+<!-- ━━━ FRAGMENT SHADER — Domain-warped simplex noise mesh gradient ━━━ -->
+<script id="fs" type="x-shader/x-fragment">
+  precision highp float;
+
+  uniform vec2  u_resolution;
+  uniform float u_seed;
+  uniform float u_grain;
+
+  // Palette: 5 colors
+  uniform vec3 u_c0, u_c1, u_c2, u_c3, u_c4;
+
+  // Fixed parameters (no longer user-controlled)
+  const float SCALE = 0.3;
+  const float WARP = 0.0;
+  const int   OCTAVES = 1;
+  const float SOFTNESS = 1.0;
+
+  /* ── Simplex 2D noise (Ashima Arts) ── */
+  vec3 mod289(vec3 x) { return x - floor(x * (1.0/289.0)) * 289.0; }
+  vec2 mod289v2(vec2 x) { return x - floor(x * (1.0/289.0)) * 289.0; }
+  vec3 permute(vec3 x) { return mod289(((x*34.0)+1.0)*x); }
+
+  float snoise(vec2 v) {
+    const vec4 C = vec4(0.211324865405187, 0.366025403784439,
+                       -0.577350269189626, 0.024390243902439);
+    vec2 i  = floor(v + dot(v, C.yy));
+    vec2 x0 = v - i + dot(i, C.xx);
+    vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+    vec4 x12 = x0.xyxy + C.xxzz;
+    x12.xy -= i1;
+    i = mod289v2(i);
+    vec3 p = permute(permute(i.y + vec3(0.0, i1.y, 1.0))
+                             + i.x + vec3(0.0, i1.x, 1.0));
+    vec3 m = max(0.5 - vec3(dot(x0,x0), dot(x12.xy,x12.xy),
+                             dot(x12.zw,x12.zw)), 0.0);
+    m = m*m; m = m*m;
+    vec3 x = 2.0 * fract(p * C.www) - 1.0;
+    vec3 h = abs(x) - 0.5;
+    vec3 ox = floor(x + 0.5);
+    vec3 a0 = x - ox;
+    m *= 1.79284291400159 - 0.85373472095314 * (a0*a0 + h*h);
+    vec3 g;
+    g.x = a0.x * x0.x + h.x * x0.y;
+    g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+    return 130.0 * dot(m, g);
+  }
+
+  /* ── sRGB <-> Oklab for perceptual blending ── */
+  vec3 srgbToLinear(vec3 c) {
+    return vec3(
+      c.r <= 0.04045 ? c.r / 12.92 : pow((c.r + 0.055) / 1.055, 2.4),
+      c.g <= 0.04045 ? c.g / 12.92 : pow((c.g + 0.055) / 1.055, 2.4),
+      c.b <= 0.04045 ? c.b / 12.92 : pow((c.b + 0.055) / 1.055, 2.4)
+    );
+  }
+  vec3 linearToSrgb(vec3 c) {
+    return vec3(
+      c.r <= 0.0031308 ? 12.92 * c.r : 1.055 * pow(c.r, 1.0/2.4) - 0.055,
+      c.g <= 0.0031308 ? 12.92 * c.g : 1.055 * pow(c.g, 1.0/2.4) - 0.055,
+      c.b <= 0.0031308 ? 12.92 * c.b : 1.055 * pow(c.b, 1.0/2.4) - 0.055
+    );
+  }
+  vec3 toOklab(vec3 c) {
+    float l = 0.4122214708*c.r + 0.5363325363*c.g + 0.0514459929*c.b;
+    float m = 0.2119034982*c.r + 0.6806995451*c.g + 0.1073969566*c.b;
+    float s = 0.0883024619*c.r + 0.2817188376*c.g + 0.6299787005*c.b;
+    float l_ = pow(l,1.0/3.0), m_ = pow(m,1.0/3.0), s_ = pow(s,1.0/3.0);
+    return vec3(
+      0.2104542553*l_ + 0.7936177850*m_ - 0.0040720468*s_,
+      1.9779984951*l_ - 2.4285922050*m_ + 0.4505937099*s_,
+      0.0259040371*l_ + 0.7827717662*m_ - 0.8086757660*s_
+    );
+  }
+  vec3 fromOklab(vec3 lab) {
+    float l_ = lab.x + 0.3963377774*lab.y + 0.2158037573*lab.z;
+    float m_ = lab.x - 0.1055613458*lab.y - 0.0638541728*lab.z;
+    float s_ = lab.x - 0.0894841775*lab.y - 1.2914855480*lab.z;
+    return vec3(
+       4.0767416621*l_*l_*l_ - 3.3077115913*m_*m_*m_ + 0.2309699292*s_*s_*s_,
+      -1.2684380046*l_*l_*l_ + 2.6097574011*m_*m_*m_ - 0.3413193965*s_*s_*s_,
+      -0.0041960863*l_*l_*l_ - 0.7034186147*m_*m_*m_ + 1.7076147010*s_*s_*s_
+    );
+  }
+
+  /* ── Palette interpolation in Oklab ── */
+  vec3 palette(float t) {
+    t = clamp(t, 0.0, 1.0);
+    vec3 ok0 = toOklab(srgbToLinear(u_c0));
+    vec3 ok1 = toOklab(srgbToLinear(u_c1));
+    vec3 ok2 = toOklab(srgbToLinear(u_c2));
+    vec3 ok3 = toOklab(srgbToLinear(u_c3));
+    vec3 ok4 = toOklab(srgbToLinear(u_c4));
+
+    float seg = t * 4.0;
+    int idx = int(floor(seg));
+    float f = fract(seg);
+
+    // Full smoothstep blending
+    float blend = f * f * (3.0 - 2.0 * f);
+
+    vec3 okResult;
+    if (idx == 0) okResult = mix(ok0, ok1, blend);
+    else if (idx == 1) okResult = mix(ok1, ok2, blend);
+    else if (idx == 2) okResult = mix(ok2, ok3, blend);
+    else okResult = mix(ok3, ok4, blend);
+
+    return linearToSrgb(clamp(fromOklab(okResult), 0.0, 1.0));
+  }
+
+  /* ── Hash for grain ── */
+  float hash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
+  void main() {
+    vec2 uv = gl_FragCoord.xy / u_resolution;
+    float aspect = u_resolution.x / u_resolution.y;
+    vec2 p = vec2(uv.x * aspect, uv.y) * SCALE;
+
+    // Offset by seed for variation
+    p += vec2(u_seed * 7.31, u_seed * 3.97);
+
+    // Single-pass simplex noise — clean, no domain warping artifacts
+    float n = snoise(p);
+
+    // Map to 0..1 range
+    float t = n * 0.5 + 0.5;
+
+    // Get color from palette
+    vec3 color = palette(t);
+
+    // Film grain
+    float grainNoise = hash(gl_FragCoord.xy + u_seed * 100.0) * u_grain;
+    color += grainNoise;
+
+    color = clamp(color, 0.0, 1.0);
+    gl_FragColor = vec4(color, 1.0);
+  }
+</script>
+
+<script>
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// SUNRISE PALETTES
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const PALETTES = {
+  'golden-hour': {
+    name: 'Golden Hour',
+    colors: ['#7C1C14', '#BA2C22', '#E06808', '#F098B4', '#FAE6D2'],
+    css: 'linear-gradient(135deg, #7C1C14, #BA2C22, #E06808, #F098B4, #FAE6D2)',
+  },
+  'lavender-rise': {
+    name: 'Lavender Rise',
+    colors: ['#441E80', '#8C52E0', '#E06808', '#F098B4', '#FAE0E8'],
+    css: 'linear-gradient(135deg, #441E80, #8C52E0, #E06808, #F098B4, #FAE0E8)',
+  },
+  'morning-veil': {
+    name: 'Morning Veil',
+    colors: ['#163470', '#2450B0', '#3468D8', '#C49CE4', '#EEE0FA'],
+    css: 'linear-gradient(135deg, #163470, #2450B0, #3468D8, #C49CE4, #EEE0FA)',
+  },
+  'daybreak': {
+    name: 'Daybreak',
+    colors: ['#163470', '#8C52E0', '#E03868', '#F0AD68', '#FAE6D2'],
+    css: 'linear-gradient(135deg, #163470, #8C52E0, #E03868, #F0AD68, #FAE6D2)',
+  },
+  'first-light': {
+    name: 'First Light',
+    colors: ['#3468D8', '#52A2D4', '#70DCD0', '#A0E7DF', '#D0F2EE'],
+    css: 'linear-gradient(135deg, #3468D8, #52A2D4, #70DCD0, #A0E7DF, #D0F2EE)',
+  },
+  'solstice': {
+    name: 'Solstice',
+    colors: ['#E06808', '#D89404', '#D0C000', '#E0B634', '#F0AD68'],
+    css: 'linear-gradient(135deg, #E06808, #D89404, #D0C000, #E0B634, #F0AD68)',
+  },
+  'dusk-bloom': {
+    name: 'Dusk Bloom',
+    colors: ['#8C52E0', '#B645A4', '#E03868', '#AE254D', '#7C1232'],
+    css: 'linear-gradient(135deg, #8C52E0, #B645A4, #E03868, #AE254D, #7C1232)',
+  },
+  'afterglow': {
+    name: 'Afterglow',
+    colors: ['#E44038', '#E25420', '#E06808', '#E88A38', '#F0AD68'],
+    css: 'linear-gradient(135deg, #E44038, #E25420, #E06808, #E88A38, #F0AD68)',
+  },
+};
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// STATE
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const state = {
+  palette: 'daybreak',
+  seed: 0,
+  grain: 0,
+  exportW: 1024,
+  exportH: 1024,
+};
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// WEBGL
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const canvas = document.getElementById('preview');
+const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: true });
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    console.error('Shader:', gl.getShaderInfoLog(s));
+    return null;
+  }
+  return s;
+}
+
+const vsSource = document.getElementById('vs').textContent;
+const fsSource = document.getElementById('fs').textContent;
+
+const vs = compileShader(gl.VERTEX_SHADER, vsSource);
+const fs = compileShader(gl.FRAGMENT_SHADER, fsSource);
+const prog = gl.createProgram();
+gl.attachShader(prog, vs); gl.attachShader(prog, fs);
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+  console.error('Link:', gl.getProgramInfoLog(prog));
+}
+gl.useProgram(prog);
+
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]), gl.STATIC_DRAW);
+const aPos = gl.getAttribLocation(prog, 'a_position');
+gl.enableVertexAttribArray(aPos);
+gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+const loc = {
+  resolution: gl.getUniformLocation(prog, 'u_resolution'),
+  seed:       gl.getUniformLocation(prog, 'u_seed'),
+  grain:      gl.getUniformLocation(prog, 'u_grain'),
+  c0: gl.getUniformLocation(prog, 'u_c0'),
+  c1: gl.getUniformLocation(prog, 'u_c1'),
+  c2: gl.getUniformLocation(prog, 'u_c2'),
+  c3: gl.getUniformLocation(prog, 'u_c3'),
+  c4: gl.getUniformLocation(prog, 'u_c4'),
+};
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// HELPERS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function hexToGL(hex) {
+  return [parseInt(hex.slice(1,3),16)/255, parseInt(hex.slice(3,5),16)/255, parseInt(hex.slice(5,7),16)/255];
+}
+
+function currentColors() {
+  return PALETTES[state.palette].colors.map(hexToGL);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// RENDER
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+let animId = null;
+
+function resizeCanvas() {
+  const r = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = r.width * dpr;
+  canvas.height = r.height * dpr;
+}
+
+function render() {
+  resizeCanvas();
+  gl.viewport(0, 0, canvas.width, canvas.height);
+
+  const cols = currentColors();
+
+  gl.uniform2f(loc.resolution, canvas.width, canvas.height);
+  gl.uniform1f(loc.seed, state.seed);
+  gl.uniform1f(loc.grain, state.grain);
+  gl.uniform3f(loc.c0, cols[0][0], cols[0][1], cols[0][2]);
+  gl.uniform3f(loc.c1, cols[1][0], cols[1][1], cols[1][2]);
+  gl.uniform3f(loc.c2, cols[2][0], cols[2][1], cols[2][2]);
+  gl.uniform3f(loc.c3, cols[3][0], cols[3][1], cols[3][2]);
+  gl.uniform3f(loc.c4, cols[4][0], cols[4][1], cols[4][2]);
+
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+}
+
+function scheduleRender() {
+  if (animId) cancelAnimationFrame(animId);
+  animId = requestAnimationFrame(render);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// HIGH-RES EXPORT RENDERER
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function renderForExport() {
+  const oc = document.createElement('canvas');
+  oc.width = state.exportW; oc.height = state.exportH;
+  const g = oc.getContext('webgl', { preserveDrawingBuffer: true });
+
+  function cs(ctx, type, src) {
+    const s = ctx.createShader(type);
+    ctx.shaderSource(s, src); ctx.compileShader(s);
+    if (!ctx.getShaderParameter(s, ctx.COMPILE_STATUS)) console.error(ctx.getShaderInfoLog(s));
+    return s;
+  }
+  const p = g.createProgram();
+  g.attachShader(p, cs(g, g.VERTEX_SHADER, vsSource));
+  g.attachShader(p, cs(g, g.FRAGMENT_SHADER, fsSource));
+  g.linkProgram(p); g.useProgram(p);
+
+  const b = g.createBuffer();
+  g.bindBuffer(g.ARRAY_BUFFER, b);
+  g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]), g.STATIC_DRAW);
+  const a = g.getAttribLocation(p, 'a_position');
+  g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0);
+  g.viewport(0, 0, state.exportW, state.exportH);
+
+  const cols = currentColors();
+
+  g.uniform2f(g.getUniformLocation(p, 'u_resolution'), state.exportW, state.exportH);
+  g.uniform1f(g.getUniformLocation(p, 'u_seed'), state.seed);
+  g.uniform1f(g.getUniformLocation(p, 'u_grain'), state.grain);
+  g.uniform3f(g.getUniformLocation(p, 'u_c0'), cols[0][0], cols[0][1], cols[0][2]);
+  g.uniform3f(g.getUniformLocation(p, 'u_c1'), cols[1][0], cols[1][1], cols[1][2]);
+  g.uniform3f(g.getUniformLocation(p, 'u_c2'), cols[2][0], cols[2][1], cols[2][2]);
+  g.uniform3f(g.getUniformLocation(p, 'u_c3'), cols[3][0], cols[3][1], cols[3][2]);
+  g.uniform3f(g.getUniformLocation(p, 'u_c4'), cols[4][0], cols[4][1], cols[4][2]);
+
+  g.drawArrays(g.TRIANGLES, 0, 6);
+  return oc;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// PALETTE DROPDOWN
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function updatePaletteBtn() {
+  const p = PALETTES[state.palette];
+  document.getElementById('paletteThumb').style.background = p.css;
+  document.getElementById('paletteName').textContent = p.name;
+}
+
+function buildPaletteDropdown() {
+  const dd = document.getElementById('paletteDropdown');
+  dd.innerHTML = '';
+  Object.entries(PALETTES).forEach(([key, p]) => {
+    const opt = document.createElement('div');
+    opt.className = 'palette-option' + (key === state.palette ? ' active' : '');
+    const thumb = document.createElement('div');
+    thumb.className = 'palette-thumb';
+    thumb.style.background = p.css;
+    const name = document.createElement('span');
+    name.className = 'palette-name';
+    name.textContent = p.name;
+    opt.appendChild(thumb); opt.appendChild(name);
+    opt.addEventListener('click', () => {
+      state.palette = key;
+      updatePaletteBtn();
+      closePaletteDropdown();
+      scheduleRender();
+    });
+    dd.appendChild(opt);
+  });
+}
+
+function closePaletteDropdown() {
+  document.getElementById('paletteDropdown').classList.remove('open');
+  document.getElementById('paletteBtn').classList.remove('open');
+}
+
+document.getElementById('paletteBtn').addEventListener('click', () => {
+  const dd = document.getElementById('paletteDropdown');
+  const isOpen = dd.classList.contains('open');
+  if (isOpen) { closePaletteDropdown(); }
+  else { buildPaletteDropdown(); dd.classList.add('open'); document.getElementById('paletteBtn').classList.add('open'); }
+});
+document.addEventListener('click', e => {
+  if (!document.getElementById('paletteWrap').contains(e.target)) closePaletteDropdown();
+});
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// SLIDERS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function wire(id, key, fmt) {
+  const inp = document.getElementById(id);
+  const disp = document.getElementById(id + 'Val');
+  inp.addEventListener('input', () => {
+    state[key] = parseFloat(inp.value);
+    disp.textContent = fmt(state[key]);
+    scheduleRender();
+  });
+}
+wire('seed', 'seed', v => v.toFixed(1));
+
+// Grain toggle
+document.getElementById('grainToggle').addEventListener('click', (e) => {
+  const opt = e.target.closest('.toggle-opt');
+  if (!opt) return;
+  document.querySelectorAll('#grainToggle .toggle-opt').forEach(o => o.classList.remove('active'));
+  opt.classList.add('active');
+  state.grain = parseFloat(opt.dataset.val);
+  scheduleRender();
+});
+
+// Shuffle — random seed only
+document.getElementById('btnShuffle').addEventListener('click', () => {
+  state.seed = Math.round(Math.random() * 1000) / 10;
+  document.getElementById('seed').value = state.seed;
+  document.getElementById('seedVal').textContent = state.seed.toFixed(1);
+  scheduleRender();
+});
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// DOWNLOAD DROPDOWN
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+(function() {
+  const wrap = document.getElementById('downloadWrap');
+  const btn = document.getElementById('downloadBtn');
+  const dd = document.getElementById('downloadDropdown');
+
+  btn.addEventListener('click', () => {
+    dd.classList.toggle('open');
+    btn.classList.toggle('open');
+  });
+
+  document.addEventListener('click', e => {
+    if (!wrap.contains(e.target)) {
+      dd.classList.remove('open');
+      btn.classList.remove('open');
+    }
+  });
+
+  function fileName(w, h, ext) {
+    return `qonto-gradient-${PALETTES[state.palette].name.toLowerCase().replace(/\s+/g, '-')}-${w}x${h}.${ext}`;
+  }
+
+  // PNG — each size option triggers export at that resolution
+  dd.querySelectorAll('.dl-png').forEach(opt => {
+    opt.addEventListener('click', () => {
+      dd.classList.remove('open'); btn.classList.remove('open');
+      const w = parseInt(opt.dataset.w);
+      const h = parseInt(opt.dataset.h);
+      state.exportW = w; state.exportH = h;
+      const oc = renderForExport();
+      oc.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = fileName(w, h, 'png');
+        a.click(); URL.revokeObjectURL(url);
+      }, 'image/png');
+    });
+  });
+
+})();
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// APPLY TO FRAME
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+document.getElementById('btnApply').addEventListener('click', () => {
+  const oc = renderForExport();
+  oc.toBlob(blob => {
+    const r = new FileReader();
+    r.onload = () => {
+      parent.postMessage({
+        pluginMessage: {
+          type: 'apply-gradient',
+          imageBytes: Array.from(new Uint8Array(r.result)),
+          width: state.exportW,
+          height: state.exportH,
+          name: `Gradient · ${PALETTES[state.palette].name} · seed ${state.seed}`,
+        }
+      }, '*');
+    };
+    r.readAsArrayBuffer(blob);
+  }, 'image/png');
+});
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// INIT
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+updatePaletteBtn();
+scheduleRender();
+window.addEventListener('resize', scheduleRender);
+</script>
+</body>
+</html>
